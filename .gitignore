@@ -5,6 +5,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+src/client/qses_client
 
 # ==========================================
 # Virtual Environments (Crucial)

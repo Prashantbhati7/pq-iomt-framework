@@ -227,3 +227,40 @@ Each accepted reading is shown as `sent 'Heart rate: ...' -> OK`.
 - Enrollment is assumed to happen on a trusted network.
 - The HMAC key is shared by the client and server only. Never give it to the QSES.
 
+### C Client (for constrained-device measurements)
+
+`client/client.c` is a C version of the secure client. It uses the same wire
+format, so the QSES and Medical Server run unchanged.
+
+**Requirements:** a C compiler, the OpenSSL headers, and liboqs. `liboqs-python`
+normally builds liboqs in `~/_oqs`.
+
+```bash
+sudo apt install build-essential libssl-dev
+```
+
+**Build** (from the project root):
+```bash
+gcc -O2 -Wall client/client.c -o client/qses_client \
+    -I$HOME/_oqs/include -L$HOME/_oqs/lib -Wl,-rpath,$HOME/_oqs/lib \
+    -loqs -lcrypto
+```
+
+**Run:** restart the Medical Server and QSES first, then use this in place of the
+Python client:
+```bash
+export HMAC_KEY=<key from the server terminal>
+./client/qses_client
+```
+
+| Variable | Default | Meaning |
+| :--- | :--- | :--- |
+| `QSES_HOST` | `localhost` | QSES address |
+| `QSES_PORT` | `9001` | QSES port |
+| `INTERVAL` | `5` | Seconds between readings |
+| `COUNT` | `0` | Readings to send (0 = run until stopped) |
+
+**Measure** peak memory and CPU time:
+```bash
+COUNT=20 INTERVAL=0 /usr/bin/time -v ./client/qses_client
+```
