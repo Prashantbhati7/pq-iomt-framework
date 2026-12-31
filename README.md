@@ -187,3 +187,43 @@ python oqs_Library_verification_scripts/test_tampering.py
 python oqs_Library_verification_scripts/test_key_confirmation.py
 ```
 
+### Running the Three-Node Network Simulation
+
+The device, QSES and Medical Server run as separate programs that talk over TCP.
+This mode uses the secure variant: the device-to-QSES link has an ML-KEM-512
+session handshake and AES-256-GCM encryption.
+
+| File | Role |
+| :--- | :--- |
+| `src/network/framing.py` | Message framing and handshake/enrollment layouts |
+| `src/services/run_medical_server.py` | Medical Server (port 9000) |
+| `src/services/run_qses.py` | QSES edge server (port 9001) |
+| `src/services/run_client.py` | IoMT client, sends a reading every 5 seconds |
+
+Open three terminals in the project root, with the virtual environment active.
+
+**Terminal 1: Medical Server**
+```bash
+export HMAC_KEY=$(python -c "import os; print(os.urandom(32).hex())")
+echo $HMAC_KEY
+python -m src.services.run_medical_server
+```
+
+**Terminal 2: QSES**
+```bash
+python -m src.services.run_qses
+```
+
+**Terminal 3: Client** (use the key printed in terminal 1)
+```bash
+export HMAC_KEY=<key from terminal 1>
+python -m src.services.run_client
+```
+
+Each accepted reading is shown as `sent 'Heart rate: ...' -> OK`.
+
+**Notes**
+- If you stop the client or QSES, restart all three.
+- Enrollment is assumed to happen on a trusted network.
+- The HMAC key is shared by the client and server only. Never give it to the QSES.
+
