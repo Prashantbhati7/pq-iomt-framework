@@ -5,6 +5,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 *.so
+src/client/qses_client
 
 # ==========================================
 # Virtual Environments (Crucial)
@@ -80,3 +81,17 @@ db.sqlite3
 # Operating System files
 .DS_Store
 Thumbs.db
+
+# compiled binaries
+*.exe
+*.dll
+*.so
+*.dylib
+*.o
+*.obj
+*.a
+*.lib
+*.out
+*.bin
+qses_client
+client/qses_client
