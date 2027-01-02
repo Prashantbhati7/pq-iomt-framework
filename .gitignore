@@ -81,3 +81,17 @@ db.sqlite3
 # Operating System files
 .DS_Store
 Thumbs.db
+
+# compiled binaries
+*.exe
+*.dll
+*.so
+*.dylib
+*.o
+*.obj
+*.a
+*.lib
+*.out
+*.bin
+qses_client
+client/qses_client

@@ -189,18 +189,37 @@ python oqs_Library_verification_scripts/test_key_confirmation.py
 
 ### Running the Three-Node Network Simulation
 
-The device, QSES and Medical Server run as separate programs that talk over TCP.
-This mode uses the secure variant: the device-to-QSES link has an ML-KEM-512
-session handshake and AES-256-GCM encryption.
+The client, QSES and Medical Server run as separate programs that talk over TCP.
+This uses the secure variant: the client-to-QSES link has an ML-KEM-512 session
+handshake and AES-256-GCM encryption.
 
 | File | Role |
 | :--- | :--- |
 | `src/network/framing.py` | Message framing and handshake/enrollment layouts |
 | `src/services/run_medical_server.py` | Medical Server (port 9000) |
 | `src/services/run_qses.py` | QSES edge server (port 9001) |
-| `src/services/run_client.py` | IoMT client, sends a reading every 5 seconds |
+| `src/services/run_client.py` | Python client |
+| `src/client/client.c` | C client, for constrained-device measurements |
 
-Open three terminals in the project root, with the virtual environment active.
+Run all commands from the project root. Activate the virtual environment in each
+terminal that runs Python.
+
+#### 1. Build the C client (optional)
+
+Needs a C compiler, the OpenSSL headers and liboqs (`liboqs-python` normally
+builds it in `~/_oqs`).
+
+```bash
+sudo apt install build-essential libssl-dev
+mkdir -p client
+gcc -O2 -Wall src/client/client.c -o client/qses_client \
+    -I$HOME/_oqs/include -L$HOME/_oqs/lib -Wl,-rpath,$HOME/_oqs/lib \
+    -loqs -lcrypto
+```
+
+Rebuild after every change to `client.c`.
+
+#### 2. Start the services
 
 **Terminal 1: Medical Server**
 ```bash
@@ -214,53 +233,49 @@ python -m src.services.run_medical_server
 python -m src.services.run_qses
 ```
 
-**Terminal 3: Client** (use the key printed in terminal 1)
+**Terminal 3: one client, Python or C** (use the key from terminal 1)
 ```bash
 export HMAC_KEY=<key from terminal 1>
-python -m src.services.run_client
+python -m src.services.run_client    # Python
+./client/qses_client                 # or C
 ```
 
 Each accepted reading is shown as `sent 'Heart rate: ...' -> OK`.
 
-**Notes**
-- If you stop the client or QSES, restart all three.
-- Enrollment is assumed to happen on a trusted network.
-- The HMAC key is shared by the client and server only. Never give it to the QSES.
+To restart or switch clients, restart the Medical Server and QSES too.
 
-### C Client (for constrained-device measurements)
+#### 3. Settings
 
-`client/client.c` is a C version of the secure client. It uses the same wire
-format, so the QSES and Medical Server run unchanged.
-
-**Requirements:** a C compiler, the OpenSSL headers, and liboqs. `liboqs-python`
-normally builds liboqs in `~/_oqs`.
-
-```bash
-sudo apt install build-essential libssl-dev
-```
-
-**Build** (from the project root):
-```bash
-gcc -O2 -Wall client/client.c -o client/qses_client \
-    -I$HOME/_oqs/include -L$HOME/_oqs/lib -Wl,-rpath,$HOME/_oqs/lib \
-    -loqs -lcrypto
-```
-
-**Run:** restart the Medical Server and QSES first, then use this in place of the
-Python client:
-```bash
-export HMAC_KEY=<key from the server terminal>
-./client/qses_client
-```
-
-| Variable | Default | Meaning |
+| Variable | Default | Used by |
 | :--- | :--- | :--- |
-| `QSES_HOST` | `localhost` | QSES address |
-| `QSES_PORT` | `9001` | QSES port |
-| `INTERVAL` | `5` | Seconds between readings |
-| `COUNT` | `0` | Readings to send (0 = run until stopped) |
+| `HMAC_KEY` | required | Server, clients |
+| `QSES_HOST`, `QSES_PORT` | `localhost`, `9001` | Clients |
+| `SERVER_HOST`, `SERVER_PORT` | `localhost`, `9000` | QSES |
+| `PORT` | `9000` / `9001` | Server / QSES listening port |
+| `INTERVAL` | `5` | Clients: seconds between readings |
+| `COUNT` | `0` (forever) | C client only: readings to send |
 
-**Measure** peak memory and CPU time:
+#### 4. End-to-end test
+
+Stop any running services, then:
+
+```bash
+python test.py
+```
+
+It checks that both clients' readings are accepted, and that replayed, tampered
+and wrong-HMAC-key packets are rejected. The rejection cases use the Python
+client. The C case is skipped if the binary isn't built; the test does not
+compile it.
+
+#### 5. Measuring the C client
+
+With the server and QSES freshly started:
+
 ```bash
 COUNT=20 INTERVAL=0 /usr/bin/time -v ./client/qses_client
 ```
+
+**Security assumptions:** enrollment happens on a trusted network, and the HMAC
+key is known only to the client and Medical Server.
+

@@ -69,3 +69,46 @@ def unpack_reply(data: bytes):
     if len(data) != REPLY_SIZE:
         raise ProtocolError(f"reply must be {REPLY_SIZE} bytes, got {len(data)}")
     return _REPLY.unpack(data)
+
+
+# ---- enrollment: QSES -> Medical Server ------------------------------------
+
+SIG_PK_SIZE = 1312           # ML-DSA-44 public key
+_ENROLL = struct.Struct(f">I{SIG_PK_SIZE}s{SIG_PK_SIZE}sI")
+
+
+def pack_enroll(client_id: int, qses_pk: bytes, device_pk: bytes, qses_nonce: int) -> bytes:
+    return _ENROLL.pack(client_id, qses_pk, device_pk, qses_nonce)
+
+
+def unpack_enroll(data: bytes):
+    """Returns (client_id, qses_pk, device_pk, qses_nonce)."""
+    if len(data) != _ENROLL.size:
+        raise ProtocolError(f"enrollment must be {_ENROLL.size} bytes, got {len(data)}")
+    return _ENROLL.unpack(data)
+
+
+# ---- enrollment: QSES <-> device -------------------------------------------
+
+_WELCOME = struct.Struct(f">{SIG_PK_SIZE}sI")     # QSES key, QSES nonce
+_DEVICE = struct.Struct(f">I{SIG_PK_SIZE}s")      # client id, device key
+
+
+def pack_welcome(qses_pk: bytes, qses_nonce: int) -> bytes:
+    return _WELCOME.pack(qses_pk, qses_nonce)
+
+
+def unpack_welcome(data: bytes):
+    if len(data) != _WELCOME.size:
+        raise ProtocolError("malformed welcome")
+    return _WELCOME.unpack(data)
+
+
+def pack_device(client_id: int, device_pk: bytes) -> bytes:
+    return _DEVICE.pack(client_id, device_pk)
+
+
+def unpack_device(data: bytes):
+    if len(data) != _DEVICE.size:
+        raise ProtocolError("malformed device enrollment")
+    return _DEVICE.unpack(data)
