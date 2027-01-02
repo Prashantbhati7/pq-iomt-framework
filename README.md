@@ -279,3 +279,30 @@ COUNT=20 INTERVAL=0 /usr/bin/time -v ./client/qses_client
 **Security assumptions:** enrollment happens on a trusted network, and the HMAC
 key is known only to the client and Medical Server.
 
+
+### Running with Docker Compose
+
+Runs the Medical Server, QSES and C client in separate containers on two
+networks. The client cannot reach the server directly.
+
+Create the HMAC key once, from the project root:
+
+```bash
+echo "HMAC_KEY=$(python3 -c 'import os; print(os.urandom(32).hex())')" > .env
+```
+
+Build and run:
+
+```bash
+sudo docker compose build
+sudo docker compose up
+```
+
+Stop with Ctrl+C, then remove the containers and networks:
+
+```bash
+sudo docker compose down
+```
+
+The client is limited to 64 MB of memory and 0.25 CPU (see `compose.yaml`).
+Do not commit `.env`.

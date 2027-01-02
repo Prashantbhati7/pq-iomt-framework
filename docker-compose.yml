@@ -1,0 +1,30 @@
+services:
+  server:
+    build: {context: ., target: server}
+    environment:
+      HMAC_KEY: ${HMAC_KEY:?set HMAC_KEY in .env}
+    networks: [backend]
+
+  qses:
+    build: {context: ., target: qses}
+    environment:
+      SERVER_HOST: server
+    networks: [device, backend]
+    depends_on: [server]
+
+  client:
+    build: {context: ., target: client}
+    environment:
+      HMAC_KEY: ${HMAC_KEY:?set HMAC_KEY in .env}
+      QSES_HOST: qses
+      INTERVAL: "5"
+    networks: [device]
+    depends_on: [qses]
+    mem_limit: 64m
+    cpus: 0.25
+
+networks:
+  device:
+    internal: true
+  backend:
+    internal: true
